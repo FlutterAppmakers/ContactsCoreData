@@ -6,30 +6,87 @@
 //
 
 import XCTest
+@testable import CoreDataExample
 
 final class ModelTests: XCTestCase {
-
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
+    private var provider: ContactsProvider!
+    
+    override func setUp() {
+        provider = .shared
+    }
+    
+    override func tearDown() {
+        provider = nil
     }
 
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+    func testContactIsEmpty() {
+        let contact = Contact.empty(context: provider.viewContext)
+        XCTAssertEqual(contact.name, "")
+        XCTAssertEqual(contact.phoneNumber, "")
+        XCTAssertEqual(contact.email, "")
+        XCTAssertFalse(contact.isFavorite)
+        XCTAssertEqual(contact.name, "")
+        XCTAssertTrue(Calendar.current.isDateInToday(contact.dob))
     }
-
-    func testExample() throws {
-        // This is an example of a functional test case.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // Any test you write for XCTest can be annotated as throws and async.
-        // Mark your test throws to produce an unexpected failure when your test encounters an uncaught error.
-        // Mark your test async to allow awaiting for asynchronous code to complete. Check the results with assertions afterwards.
+    
+    func testContactIsNotValid() {
+        let contact = Contact.empty(context: provider.viewContext)
+        XCTAssertFalse(contact.isValid)
     }
-
-    func testPerformanceExample() throws {
-        // This is an example of a performance test case.
-        self.measure {
-            // Put the code you want to measure the time of here.
+    
+    func testContactIsValid() {
+        let contact = Contact.preview(context: provider.viewContext)
+        XCTAssertTrue(contact.isValid)
+    }
+    
+    func testContactBirthdayIsValid() {
+        let contact = Contact.preview(context: provider.viewContext)
+        XCTAssertTrue(contact.isBirthday)
+    }
+    
+    func testContactBirthdayIsNotValid() throws {
+        let contact = try XCTUnwrap(Contact.makePreview(count: 2, context: provider.viewContext).last)
+        XCTAssertFalse(contact.isBirthday)
+    }
+    
+    func testMakeContactPreviewIsValid() {
+        let count = 5
+        let contacts = Contact.makePreview(count: count, context: provider.viewContext)
+        for i in 0..<contacts.count {
+            let item = contacts[i]
+            XCTAssertEqual(item.name, "item \(i)")
+            XCTAssertEqual(item.email, "test_\(i)@mail.com")
+            XCTAssertNotNil(item.isFavorite) // This can be random just make sure it is not nil
+            XCTAssertEqual(item.phoneNumber, "070000000\(i)")
+            
+            let dateToCompare = Calendar.current.date(byAdding: .day, value: -i, to: .now)
+            let dobDay = Calendar.current.dateComponents([.day], from: item.dob, to: dateToCompare!).day
+            XCTAssertEqual(dobDay, 0)
+            XCTAssertEqual(item.notes, "This is a preview for item \(i)")
         }
+    }
+    
+    func testFilterFavContactsRequestIsValid() {
+        let request = Contact.filter(with: .init(filter: .fave))
+        XCTAssertEqual("isFavorite == 1", request.predicateFormat)
+    }
+    
+    func testFilterAllFavContactsRequestIsValid() {
+        let request = Contact.filter(with: .init(filter: .all))
+        XCTAssertEqual("TRUEPREDICATE", request.predicateFormat)
+    }
+    
+    func testFilterAllWithQueryContactsRequestIsValid() {
+        let query = "tunds"
+        let request = Contact.filter(with: .init(query: query))
+        XCTAssertEqual("name CONTAINS[cd] \"\(query)\"",request.predicateFormat)
+        
+    }
+    
+    func testFilterFaveWithQueryContactsRequestIsValid() {
+        let query = "tunds"
+        let request = Contact.filter(with: .init(query: query, filter: .fave))
+        XCTAssertEqual("name CONTAINS[cd] \"\(query)\" AND isFavorite == 1",request.predicateFormat)
     }
 
 }

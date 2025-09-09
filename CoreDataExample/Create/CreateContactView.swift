@@ -9,32 +9,36 @@ import SwiftUI
 
 struct CreateContactView: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject var vm: EditContactViewModel
+    
+    @State private var hasError: Bool = false
     
     var body: some View {
         List {
             Section("General") {
-                TextField("Name", text: .constant(""))
+                TextField("Name", text: $vm.contact.name)
                     .keyboardType(.namePhonePad)
-                TextField("Email", text: .constant(""))
+                TextField("Email", text: $vm.contact.email)
                     .keyboardType(.emailAddress)
-                TextField("Phone Number", text: .constant(""))
+                TextField("Phone Number", text: $vm.contact.phoneNumber)
                     .keyboardType(.phonePad)
-                DatePicker("Birthday", selection: .constant(.now), displayedComponents: [.date])
+                DatePicker("Birthday", selection: $vm.contact.dob, displayedComponents: [.date])
                     .datePickerStyle(.compact)
                 
-                Toggle("Favourite", isOn: .constant(true))
+                Toggle("Favourite", isOn: $vm.contact.isFavorite)
                     
             }
             
             Section("Notes") {
-                TextField("", text: .constant("Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."), axis: .vertical)
+                TextField("", text: $vm.contact.notes, axis: .vertical)
             }
         }
-        .navigationTitle("Name Here")
+        .navigationTitle(vm.isNew ? "New Contact": "Update Contact")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") {
-                    dismiss()
+                    validate()
+                
                 }
             }
             
@@ -44,12 +48,32 @@ struct CreateContactView: View {
                 }
             }
         }
+        .alert("Something aint right", isPresented: $hasError, actions:{}) {
+            Text("It looks like your form is invalid")
+        }
+    }
+}
+
+private extension CreateContactView  {
+    func validate() {
+        if vm.contact.isValid {
+            do {
+                try vm.save()
+                dismiss()
+            } catch {
+                print(error)
+            }
+        } else {
+            hasError = true
+        }
     }
 }
 
 #Preview {
     NavigationStack {
-        CreateContactView()
+        let preview = ContactsProvider.shared
+        CreateContactView(vm: .init(provider: preview))
+            .environment(\.managedObjectContext, preview.viewContext)
     }
     
 }

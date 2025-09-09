@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct NoContactView: View {
+struct NoContactsView: View {
     var body: some View {
         VStack {
             Text("👀 No Contacts")
@@ -20,5 +20,5 @@ struct NoContactView: View {
 }
 
 #Preview {
-    NoContactView()
+    NoContactsView()
 }

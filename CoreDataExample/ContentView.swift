@@ -7,47 +7,177 @@
 
 import SwiftUI
 
+struct SearchConfig: Equatable {
+    
+    enum Filter {
+        case all,fave
+    }
+    
+    var query: String = ""
+    var filter:Filter = .all
+    
+}
+
+enum Sort {
+    case asc, desc
+}
+
 struct ContentView: View {
-    @State private var isShowingNewContact = false
+   // @State private var isShowingNewContact = false
+    @FetchRequest(fetchRequest: Contact.all()) private var contacts
+    
+    @State private var contactToEdit: Contact?
+    @State private var searchConfig: SearchConfig = .init()
+    @State private var sort: Sort = .asc
     
     var provider = ContactsProvider.shared
     
     var body: some View {
         NavigationStack {
-            List {
-                ForEach((0...10), id: \.self) { item in
-                    ZStack(alignment: .leading) {
-                        NavigationLink(destination: ContactDetailView()) {
-                            EmptyView()
-                        }
-                        .opacity(0)
+            ZStack {
+                if(contacts.isEmpty) {
+                    NoContactsView()
+                } else {
+                    List {
+                        ForEach(contacts) { contact in
+                            ZStack(alignment: .leading) {
+                                NavigationLink(destination: ContactDetailView(contact: contact)) {
+                                    EmptyView()
+                                }
+                                .opacity(0)
+                                
+                                ContactRowView(contact: contact, provider: provider)
+                                    .swipeActions(allowsFullSwipe: true) {
+                                        
+                                        Button(role: .destructive) {
+                                            do {
+                                                //try delete(contact)
+                                                try provider.delete(contact, in: provider.newContext)
+                                            } catch {
+                                                print(error)
+                                            }
+                                        } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }
+                                        .tint(.red)
+                                        
+                                        Button {
+                                            contactToEdit = contact
+                                        } label: {
+                                            Label("Edit", systemImage: "pencil")
+                                        }
+                                        .tint(.orange)
+
+                                    }
+                            }
                         
-                        ContactRowView()
+                            
+                        }
                     }
-                
-                    
                 }
+                
             }
+            .searchable(text: $searchConfig.query)
+        
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
-                        isShowingNewContact.toggle()
+                       // isShowingNewContact.toggle()
+                        contactToEdit = .empty(context: provider.newContext)
                     } label: {
                         Image(systemName: "plus")
                             .font(.title2)
                     }
                 }
-            }
-            .sheet(isPresented: $isShowingNewContact){
-                NavigationStack {
-                    CreateContactView()
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Menu {
+                        Section {
+                            Text("Filter")
+                            Picker(selection: $searchConfig.filter) {
+                                Text("All").tag(SearchConfig.Filter.all)
+                                Text("Favorites").tag(SearchConfig.Filter.fave)
+                            } label: {
+                                Text("Filter Faves")
+                            }
+
+                        }
+                        
+                        Section {
+                            Text("Sort")
+                            Picker(selection: $sort) {
+                                Label("Asc", systemImage: "arrow.up").tag(Sort.asc)
+                                Label("Desc", systemImage: "arrow.down").tag(Sort.desc)
+                            } label: {
+                                Text("Sort By")
+                            }
+
+                        }
+                        
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .symbolVariant(.circle)
+                            .font(.title2)
+                    }
+
                 }
             }
+            .sheet(item: $contactToEdit,
+                   onDismiss: {
+                contactToEdit = nil
+            },
+                   
+                   content: { contact in
+                NavigationStack {
+                    CreateContactView(vm: .init(provider: provider , contact: contact))
+                }
+            })
+           // .sheet(isPresented: $isShowingNewContact){
+            //    NavigationStack {
+             //       CreateContactView(vm: .init(provider: provider))
+             //   }
+           // }
             .navigationTitle("Contacts")
+            .onChange(of: searchConfig) { newConfig in
+                contacts.nsPredicate = Contact.filter(with: newConfig)
+            }
+            .onChange(of: sort) { newSort in
+                contacts.nsSortDescriptors = Contact.sort(order: newSort)
+            }
         }
     }
 }
 
-#Preview {
+/*private extension ContentView {
+    
+    func delete(_ contact: Contact) throws {
+        let context = provider.viewContext
+        let existingContact = try context.existingObject(with: contact.objectID)
+        context.delete(existingContact)
+        Task(priority: .background) {
+            try await context.perform {
+                try context.save()
+            }
+        }
+        
+    }
+}*/
+
+#Preview("Contacts with data") {
+    let preview = ContactsProvider.shared
+    
     ContentView()
+        .environment(\.managedObjectContext, preview.viewContext)
+        //.previewDisplayName("Contacts with data")
+        .onAppear {
+            Contact.makePreview(count: 10, context: preview.viewContext)
+        }
+}
+
+#Preview("Contacts with no data") {
+    let preview = ContactsProvider.shared
+    
+    ContentView()
+        .environment(\.managedObjectContext, preview.viewContext)
+        //.previewDisplayName("Contacts with data")
+        
 }
